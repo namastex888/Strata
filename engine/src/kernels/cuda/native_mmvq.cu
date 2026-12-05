@@ -2547,6 +2547,15 @@ void wave_launch_n(const void* weights, const void* x_q8_1, float* y, int n_in, 
 }
 template<typename F>
 void wave_launch(const void* weights, const void* x_q8_1, float* y, int n_in, int n_out, int ncols, void* stream) {
+    if (ncols > 16) {
+        const std::size_t x_col_bytes = std::size_t(n_in / 32) * sizeof(Q81Block);
+        const auto* xb = static_cast<const uint8_t*>(x_q8_1);
+        for (int c0 = 0; c0 < ncols; c0 += 16) {
+            const int nc = (ncols - c0 < 16) ? (ncols - c0) : 16;
+            wave_launch<F>(weights, xb + std::size_t(c0) * x_col_bytes, y + std::size_t(c0) * std::size_t(n_out), n_in, n_out, nc, stream);
+        }
+        return;
+    }
     const auto s = static_cast<cudaStream_t>(stream);
     switch (ncols) {
         case 1: wave_launch_n<F, 1>(weights, x_q8_1, y, n_in, n_out, s); break;
@@ -2796,7 +2805,7 @@ bool q8_packed_mmvq(const void* weights, const void* x_q8_1, float* y, int n_in,
         }
     }
 #endif
-    if (registry.empty() || (ncols > 1 && !g_multi_exact)) return false;   // packed = the EXACT layout only
+    if (registry.empty() || ncols > 16 || (ncols > 1 && !g_multi_exact)) return false;   // packed = the EXACT layout only
     const auto found = registry.find(weights);
     if (found == registry.end() || found->second.n_in != n_in || found->second.n_out != n_out) return false;
     validate_shape(n_in, ncols, 32);
@@ -2943,7 +2952,7 @@ void q6_packed_launch(const Q6Packed& w, const Q81Block* x, float* y, cudaStream
 
 bool q6_packed_mmvq(const void* weights, const void* x_q8_1, float* y, int n_in, int n_out, int ncols, void* stream) {
     auto& registry = q6_packed_registry();
-    if (registry.empty() || g_q6_bypass || (ncols > 1 && !g_multi_exact)) return false;
+    if (registry.empty() || ncols > 16 || g_q6_bypass || (ncols > 1 && !g_multi_exact)) return false;
     const auto found = registry.find(weights);
     if (found == registry.end() || found->second.n_in != n_in || found->second.n_out != n_out) return false;
     validate_shape(n_in, ncols, 256);
