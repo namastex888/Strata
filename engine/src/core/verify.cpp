@@ -5129,6 +5129,16 @@ bool Verifier::evict_batch_graph(const std::vector<int>& keep, bool& evicted, st
         if (commit_old->second) cudaGraphExecDestroy(commit_old->second);
         commit_bm_.erase(commit_old);
     }
+    auto save_old = save_bm_.find(old_key);
+    if (save_old != save_bm_.end()) {
+        if (save_old->second) cudaGraphExecDestroy(save_old->second);
+        save_bm_.erase(save_old);
+    }
+    auto dcommit_old = dcommit_bm_.find(old_key);
+    if (dcommit_old != dcommit_bm_.end()) {
+        if (dcommit_old->second) cudaGraphExecDestroy(dcommit_old->second);
+        dcommit_bm_.erase(dcommit_old);
+    }
     evicted = true;
     return true;
 }
